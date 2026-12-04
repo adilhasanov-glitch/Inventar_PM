@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventar | Inventory & Production</title>
+  <link rel="stylesheet" href="/static/styles.css?v=0.4.6">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">I</div><div><strong>Inventar</strong><small>Operations workspace</small></div></div>
+      <div class="nav-label">WORKSPACE</div>
+      <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+      <button class="nav-item" data-view="inventory"><span>▤</span> Warehouse inventory</button>
+      <button class="nav-item" data-view="catalog"><span>◇</span> Product catalog</button>
+      <button class="nav-item" data-view="systems"><span>▣</span> Door systems</button>
+      <button class="nav-item" data-view="orders"><span>☷</span> Production orders</button>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Local database <small>· This device</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">INVENTAR WORKSPACE</span><h1 id="page-title">Dashboard</h1></div><div class="topbar-right"><span class="local-pill">● Local environment</span><button class="theme-toggle" id="theme-toggle" aria-label="Switch theme" title="Switch theme">☾</button></div></header>
+      <section id="view-dashboard" class="view active">
+        <div class="welcome"><div><span class="eyebrow light">OVERVIEW</span><h2>Good to see you.</h2><p>Your inventory and production workspace is ready.</p></div><div class="welcome-icon">▦</div></div>
+        <div class="panel"><div class="panel-heading"><div><h3>Getting started</h3><p>Recommended order for setting up Inventar.</p></div></div><div class="setup-steps"><div><b>01</b><span><strong>Build your product catalog</strong><small>Register profiles, accessories and other materials.</small></span></div><div><b>02</b><span><strong>Register warehouse stock</strong><small>Receive quantities against existing catalog products.</small></span></div><div><b>03</b><span><strong>Define door systems</strong><small>Combine catalog products into flexible system definitions.</small></span></div><div><b>04</b><span><strong>Register production orders</strong><small>Add individual doors and record order-specific configurations.</small></span></div></div></div>
+      </section>
+      <section id="view-catalog" class="view">
+        <div class="section-intro"><div><h2>Product catalog</h2><p>Define the materials that can be registered in the warehouse.</p></div><button class="primary-btn" id="open-product-form">＋ New product</button></div>
+        <div class="panel"><div class="panel-heading"><div><h3>Registered products</h3><p>Only catalog products can be selected during stock registration.</p></div><input id="product-search" class="search" placeholder="Search products..."></div><div class="table-wrap"><table><thead><tr><th>Code</th><th>Category</th><th>Unit</th><th>Attributes</th><th>Status</th><th>Actions</th></tr></thead><tbody id="products-table"></tbody></table></div></div>
+      </section>
+      <section id="view-inventory" class="view">
+        <div class="section-intro"><div><h2>Warehouse inventory</h2><p>Receive stock or record a manual stock subtraction.</p></div><div class="action-group"><button class="secondary-btn" id="open-subtract-form">− Subtract stock</button><button class="primary-btn" id="open-stock-form">＋ Receive stock</button></div></div>
+        <div class="notice">Warehouse registration cannot create new products. Add new definitions in Product Catalog first. Stock subtractions require a description and cannot exceed the available quantity.</div>
+        <div class="panel"><div class="panel-heading"><div><h3>Current stock</h3><p>Length and colour are shown separately when applicable.</p></div></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Length</th><th>Color</th><th>Quantity</th><th>Unit</th><th></th></tr></thead><tbody id="stock-table"></tbody></table></div></div>
+      </section>
+      <section id="view-systems" class="view">
+        <div class="section-intro"><div><h2>Door systems</h2><p>Create flexible system definitions from catalog products. No fixed component count.</p></div><button class="primary-btn" id="open-system-form">＋ New door system</button></div>
+        <div class="panel"><div class="panel-heading"><div><h3>System definitions</h3><p>Order-specific changes belong to the production order, not the system definition.</p></div></div><div id="systems-list" class="system-list"></div></div>
+      </section>
+      <section id="view-orders" class="view">
+        <div class="section-intro"><div><h2>Production orders</h2><p>Register orders and capture each door's individual configuration.</p></div><button class="primary-btn" id="open-order-form">＋ New order</button></div>
+        <div class="notice">Material consumption and automatic stock deductions are intentionally not implemented in this prototype.</div>
+        <div class="panel"><div class="panel-heading"><div><h3>Registered orders</h3><p>Each door can reference a system and store its own order-specific details.</p></div></div><div id="orders-list" class="order-list"></div></div>
+      </section>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modal-backdrop"><div class="modal"><div class="modal-head"><div><span class="eyebrow">INVENTAR</span><h2 id="modal-title">New entry</h2></div><button class="icon-btn" id="close-modal">×</button></div><div id="modal-content"></div></div></div>
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js?v=0.4.6"></script>
+</body>
+</html>
