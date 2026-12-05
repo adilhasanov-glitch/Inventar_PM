@@ -1,51 +1,90 @@
-# Inventar v0.4.6 — macOS and Windows
+# Inventar — Anbar və İstehsalat İdarəetmə Sistemi
 
-A locally hosted inventory and production-management prototype.
+**Inventar** alüminium qapı və profil istehsalı ilə məşğul olan müəssisələr üçün hazırlanmış anbar və istehsalat idarəetmə sistemidir. Proqram məhsulların kataloqunu, anbar ehtiyatlarını, qapı sistemlərini və istehsal sifarişlərini vahid platformada idarə etməyə imkan verir.
 
-## Run on macOS
+Layihənin əsas məqsədi materialların uçotunu sadələşdirmək, anbar qalıqlarına nəzarəti təmin etmək və istehsalat sifarişlərinin idarə edilməsini asanlaşdırmaqdır.
 
-### First-time requirements
-- macOS 12 or newer recommended.
-- Python 3.12 or newer.
-- An internet connection for the first launch, so Python packages can be installed.
+## Əsas funksionallıqlar
 
-Install Python from https://www.python.org/downloads/macos/ if `python3` is not already available.
+### 1. Məhsul kataloqu
+- Məhsulların yaradılması və idarə edilməsi.
+- Məhsullara uzunluq və rəng kimi əlavə xüsusiyyətlərin təyin edilməsi.
+- Məhsulların kataloqdan silinməsi və arxivləşdirilməsi.
+- Məhsul axtarışı və avtomatik təkliflər.
 
-### Start the application
-1. Extract the ZIP file to a normal folder (for example, Documents/Inventar).
-2. Open the extracted folder in Finder.
-3. Double-click `Start Inventar.command`.
-4. If macOS blocks it the first time, Control-click the file, choose **Open**, and confirm.
-5. A Terminal window will open, install the required packages, and start the server. The browser should open at http://127.0.0.1:8000.
+### 2. Anbar idarəetməsi
+- Materialların anbara daxil edilməsinin qeydiyyatı.
+- Mövcud anbar qalıqlarına baxış.
+- Məhsulların anbar qalığından çıxılması.
+- Anbar əməliyyatlarının tarixçə üzrə izlənilməsi.
+- Rezin rulonlarının metrə çevrilməsi əsasında uçotu.
+- Anbar əməliyyatlarının tarix və vaxt məlumatları ilə qeydə alınması.
 
-Keep the Terminal window open while using Inventar. To stop the application, click the Terminal window and press **Control + C**.
+### 3. Qapı sistemlərinin idarə edilməsi
+- Müxtəlif qapı sistemlərinin yaradılması.
+- Qapı sistemlərinə aid komponentlərin kataloqdan seçilməsi.
+- Komponentlərin və konfiqurasiyaların redaktə edilməsi.
+- Qapı sistemlərinin arxivləşdirilməsi və silinməsi.
 
-The first launch may take a few minutes while dependencies are installed. Later launches are faster.
+### 4. İstehsal sifarişləri
+- İstehsal sifarişlərinin yaradılması.
+- Sifarişlərə bir neçə qapının əlavə edilməsi.
+- Sifariş məlumatlarının redaktə edilməsi.
+- Sifarişlərin silinməsi.
+- Sifariş nömrələrinin təkrarlanmasının yoxlanılması.
 
-## Database and data
-- Inventar uses SQLite. It creates `inventar.db` automatically in this folder when first started.
-- The database starts empty.
-- All products, inventory, door systems, orders, and stock movements are saved locally on this Mac.
-- Closing Inventar does not delete the database. Future launches use the same database.
-- To reset the application, stop it and delete `inventar.db`; a fresh empty database will be created on the next launch.
-- Keep a backup of `inventar.db` if the data matters.
+## İstifadə olunan texnologiyalar
 
-## Run on Windows
-Double-click `launch.bat`. The Windows launcher creates a virtual environment, installs dependencies, starts the server, and opens the browser.
+| Texnologiya | Təyinatı |
+|---|---|
+| Python | Əsas proqramlaşdırma dili |
+| FastAPI | Backend və API |
+| SQLite | Verilənlər bazası |
+| SQLAlchemy | Verilənlər bazası ilə əlaqə |
+| HTML | İstifadəçi interfeysinin strukturu |
+| CSS | İnterfeys dizaynı |
+| JavaScript | İnteraktiv funksionallıq |
 
-## Access
-Open http://127.0.0.1:8000 on the same computer. This is a local application; it is not published to the internet.
+## Quraşdırılma və işə salınma
 
-API documentation: http://127.0.0.1:8000/docs
+Layihə Windows və macOS əməliyyat sistemlərində işləmək üçün nəzərdə tutulmuşdur.
 
-## Technology
-- Python 3.12+
-- FastAPI
-- SQLAlchemy
-- SQLite
-- HTML, CSS, and vanilla JavaScript
+### Windows
+1. Layihə fayllarını kompüterə yükləyin və ya GitHub vasitəsilə klonlaşdırın.
+2. Layihənin əsas qovluğunda yerləşən Windows işə salma faylını (`launch.bat`) başladın.
+3. İlkin quraşdırma zamanı virtual mühit və tələb olunan asılılıqlar avtomatik hazırlanır.
+4. Proqram başladıqdan sonra terminalda göstərilən lokal ünvana brauzer vasitəsilə daxil olun.
 
-## Current scope boundaries
-- No automatic material-consumption calculations or automatic deductions from production orders.
-- No authentication or user roles.
-- No dedicated activity-log interface; stock movements are recorded in the database.
+### macOS
+1. Layihə fayllarını kompüterə yükləyin və ya GitHub vasitəsilə klonlaşdırın.
+2. Layihənin əsas qovluğundakı macOS işə salma faylından istifadə edin.
+3. Virtual mühit və tələb olunan asılılıqlar avtomatik hazırlanır.
+4. Proqram başladıqdan sonra göstərilən lokal ünvana brauzer vasitəsilə daxil olun.
+
+## Layihənin versiyası
+
+**Cari versiya:** `v0.4.6`
+
+Son versiyada:
+- İstehsal sifarişlərinin redaktə və silinmə imkanları əlavə edilmişdir.
+- Sifarişlərə daxil edilmiş qapıların konfiqurasiyalarının redaktəsi təkmilləşdirilmişdir.
+- Sifariş nömrələrinin təkrarlanmasının qarşısı alınmışdır.
+- Sifarişin ilkin yaradılma tarixi redaktə zamanı qorunur.
+- macOS üçün ayrıca işə salma mexanizmi əlavə edilmişdir.
+- Windows üçün mövcud işə salma mexanizmi saxlanılmışdır.
+
+## Gələcək inkişaf planları
+
+Layihənin növbəti mərhələsində aşağıdakı imkanların əlavə edilməsi planlaşdırılır:
+
+- Qapı konfiqurasiyalarına əsasən material sərfiyyatının avtomatik hesablanması.
+- İstehsal sifarişləri üzrə profil kəsimlərinin planlaşdırılması.
+- Materialların istehsal sifarişləri üzrə rezerv edilməsi.
+- Faktiki material sərfiyyatının qeydiyyatı.
+- İstehsal sifarişləri tamamlandıqda anbar qalıqlarının faktiki sərfiyyata uyğun yenilənməsi.
+
+## Müəlliflik və layihə haqqında
+
+**Inventar** universitet çərçivəsində layihə idarəetməsi və proqram təminatının hazırlanması məqsədilə həyata keçirilən layihədir.
+
+Layihə Scrum yanaşması əsasında planlaşdırılır və GitHub Projects vasitəsilə idarə olunur.
