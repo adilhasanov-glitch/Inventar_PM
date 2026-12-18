@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-const state = { products: [], stock: [], systems: [], orders: [], editingProduct: null, editingSystem: null };
+const state = { products: [], stock: [], systems: [], orders: [], editingProduct: null, editingSystem: null, dataLoaded: false };
 const categoryLabels = { profile:"Aluminium profile", accessory:"Accessory", other:"Other" };
 
 // Prevent duplicate requests when a user clicks repeatedly before the server responds.
@@ -90,10 +90,24 @@ function setTheme(theme){document.documentElement.dataset.theme=theme;localStora
 setTheme(localStorage.getItem("inventar-theme")||"light");
 $("#theme-toggle").addEventListener("click",()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
 
-async function refreshAll(){[state.products,state.stock,state.systems,state.orders]=await Promise.all([api("/products"),api("/stock"),api("/systems"),api("/orders")]);}
+async function refreshAll(){
+  const [products,stock,systems,orders]=await Promise.all([api("/products"),api("/stock"),api("/systems"),api("/orders")]);
+  state.products=products; state.stock=stock; state.systems=systems; state.orders=orders;
+  state.dataLoaded=true;
+  renderActiveView();
+}
+function renderActiveView(){
+  const activeView=document.querySelector(".view.active")?.id;
+  if(activeView==="view-catalog")renderProducts();
+  else if(activeView==="view-inventory")renderStock();
+  else if(activeView==="view-systems")renderSystems();
+  else if(activeView==="view-orders")renderOrders();
+  else if(activeView==="view-dashboard")loadDashboard();
+}
 async function loadDashboard(){ /* Summary cards were removed from the dashboard; no DOM updates are needed. */ }
 
 function renderProducts(){
+  if(!state.dataLoaded){$("#products-table").innerHTML=`<tr><td colspan="6" class="empty">Loading products…</td></tr>`;return;}
   const q=( $("#product-search")?.value||"").toLowerCase();
   const rows=state.products.filter(p=>(p.code+" "+(categoryLabels[p.category]||p.category)).toLowerCase().includes(q));
   $("#products-table").innerHTML=rows.length?rows.map(p=>`<tr>
@@ -204,6 +218,7 @@ function subtractForm(stockId=null){
   $("#subtract-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);try{await api(`/stock/${Number(f.get("stock_item_id"))}/subtract`,{method:"POST",body:JSON.stringify({quantity:Number(f.get("quantity")),note:f.get("note")})});closeModal();await refreshAll();renderStock();toast("Stock quantity updated.");}catch(err){toast(err.message);}});
 }
 function renderStock(){
+  if(!state.dataLoaded){$("#stock-table").innerHTML=`<tr><td colspan="7" class="empty">Loading inventory…</td></tr>`;return;}
   const lengthLabel=value=>value!==null&&value!==undefined&&value!==""?`${prettyNumber(value)} m`:"-";
   const colorLabel=value=>value&&String(value).trim()?escapeHtml(value):"-";
   $("#stock-table").innerHTML=state.stock.length?state.stock.map(s=>`<tr><td class="code">${escapeHtml(s.code)}</td><td>${escapeHtml(categoryLabels[s.category]||s.category)}</td><td>${lengthLabel(s.length)}</td><td>${colorLabel(s.color)}</td><td><strong>${prettyNumber(s.quantity)}</strong></td><td>${escapeHtml(s.unit)}</td><td><div class="action-group"><button class="edit-btn" onclick="subtractStock(${s.id})">Subtract</button>${s.quantity===0?`<button class="delete-btn" onclick="deleteStock(${s.id}, this)">Delete</button>`:""}</div></td></tr>`).join(""):`<tr><td colspan="7" class="empty">No stock registered yet.</td></tr>`;
@@ -248,7 +263,7 @@ function componentRow(c){
   const rowId=`component-search-${Math.random().toString(36).slice(2,9)}`;
   return `<div class="component-row"><input name="label" placeholder="Component role / note" value="${escapeHtml(c.label||"")}"><div class="component-product-picker">${searchableProductPicker(`${rowId}-input`,`${rowId}-code`,state.products)}<input type="hidden" name="product_category" value="${escapeHtml(category)}"></div><button type="button" class="small-btn remove-component">×</button><span class="sr-only" data-initial-code="${escapeHtml(code)}"></span></div>`;
 }
-function renderSystems(){$("#systems-list").innerHTML=state.systems.length?state.systems.map(s=>`<article class="system-card ${s.active?"":"is-archived"}"><div class="system-card-head"><div><h4>${escapeHtml(s.name)} ${s.active?"":"<span class='status-tag archived'>Archived</span>"}</h4><p>${escapeHtml(s.description||"No description")}</p></div><div class="action-group"><button class="edit-btn" onclick="editSystem(${s.id})">Edit</button>${s.active?`<button class="delete-btn" onclick="deleteSystem(${s.id}, this)">Delete</button>`:`<button class="edit-btn" onclick="restoreSystem(${s.id})">Restore</button>`}</div></div><div class="component-chips">${s.components.map(c=>`<span class="tag">${escapeHtml(c.label||"Component")}${c.product_code?": "+escapeHtml(c.product_code):(c.product_id?": "+escapeHtml(state.products.find(p=>p.id===c.product_id)?.code||"Product"):"")}</span>`).join("")||'<span class="muted">No components defined</span>'}</div></article>`).join(""):`<div class="empty">No door systems defined yet.</div>`;}
+function renderSystems(){if(!state.dataLoaded){$("#systems-list").innerHTML=`<div class="empty">Loading door systems…</div>`;return;}$("#systems-list").innerHTML=state.systems.length?state.systems.map(s=>`<article class="system-card ${s.active?"":"is-archived"}"><div class="system-card-head"><div><h4>${escapeHtml(s.name)} ${s.active?"":"<span class='status-tag archived'>Archived</span>"}</h4><p>${escapeHtml(s.description||"No description")}</p></div><div class="action-group"><button class="edit-btn" onclick="editSystem(${s.id})">Edit</button>${s.active?`<button class="delete-btn" onclick="deleteSystem(${s.id}, this)">Delete</button>`:`<button class="edit-btn" onclick="restoreSystem(${s.id})">Restore</button>`}</div></div><div class="component-chips">${s.components.map(c=>`<span class="tag">${escapeHtml(c.label||"Component")}${c.product_code?": "+escapeHtml(c.product_code):(c.product_id?": "+escapeHtml(state.products.find(p=>p.id===c.product_id)?.code||"Product"):"")}</span>`).join("")||'<span class="muted">No components defined</span>'}</div></article>`).join(""):`<div class="empty">No door systems defined yet.</div>`;}
 window.editSystem=id=>systemForm(state.systems.find(s=>s.id===id));
 window.deleteSystem=async (id,button)=>{const s=state.systems.find(x=>x.id===id);if(!s||!confirm(`Delete “${s.name}” from active door systems? It will be archived so existing production orders remain intact.`))return;await runDelete(`system:${id}`,button,async()=>{try{await api(`/systems/${id}`,{method:"DELETE"});await refreshAll();renderSystems();toast("Door system archived.");}catch(e){toast(e.message);}});};
 window.restoreSystem=async id=>{const s=state.systems.find(x=>x.id===id);if(!s)return;try{await api(`/systems/${id}`,{method:"PUT",body:JSON.stringify({name:s.name,description:s.description,components:s.components,active:true})});await refreshAll();renderSystems();toast("Door system restored.");}catch(e){toast(e.message);}};
@@ -312,6 +327,7 @@ function orderForm(order=null){
   });
 }
 function renderOrders(){
+  if(!state.dataLoaded){$("#orders-list").innerHTML=`<div class="empty">Loading production orders…</div>`;return;}
   $("#orders-list").innerHTML=state.orders.length?state.orders.map(o=>`<article class="order-card">
     <div class="order-card-head"><div><h4>${escapeHtml(o.order_number)}</h4><p>${escapeHtml(o.customer||"No customer specified")} · ${o.doors.length} door(s)</p></div>
       <div class="order-card-actions"><span class="tag">${new Date(o.created_at).toLocaleDateString()}</span><div class="action-group"><button class="edit-btn" onclick="editOrder(${o.id})">Edit</button><button class="delete-btn" onclick="deleteOrder(${o.id}, this)">Delete</button></div></div>
@@ -327,5 +343,13 @@ window.deleteOrder=async (id,button)=>{
   await runDelete(`order:${id}`,button,async()=>{try{await api(`/orders/${id}`,{method:"DELETE"});await refreshAll();renderOrders();toast("Production order deleted.");}
   catch(err){toast(err.message);}});
 };
-async function init(){try{await refreshAll();await loadDashboard();}catch(e){toast("Could not connect to the local API. Check that the server is running.");}}
+async function init(){
+  try{await refreshAll();}
+  catch(e){
+    state.dataLoaded=false;
+    renderActiveView();
+    toast("Could not load application data. Please refresh and try again.");
+    console.error("Initial data loading failed:",e);
+  }
+}
 init();
