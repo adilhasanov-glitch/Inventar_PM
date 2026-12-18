@@ -297,9 +297,9 @@ function orderForm(order=null){
     const config=door.configuration&&typeof door.configuration==="object"?door.configuration:{};
     const readableNotes=config.notes!==undefined?String(config.notes):Object.entries(config).map(([key,value])=>`${key}: ${typeof value==="string"?value:JSON.stringify(value)}`).join("\n");
     return `<div class="door-row">
-      <input name="door_width" type="number" min="1" step="any" required aria-label="Door width in millimetres" placeholder="Width (mm)" value="${dimensions?escapeHtml(dimensions[1]):""}">
+      <input name="door_height" type="number" min="1" step="any" required aria-label="Door height in millimetres" placeholder="Height (mm)" value="${dimensions?escapeHtml(dimensions[1]):""}">
       <span class="dimension-separator" aria-hidden="true">×</span>
-      <input name="door_height" type="number" min="1" step="any" required aria-label="Door height in millimetres" placeholder="Height (mm)" value="${dimensions?escapeHtml(dimensions[2]):""}">
+      <input name="door_width" type="number" min="1" step="any" required aria-label="Door width in millimetres" placeholder="Width (mm)" value="${dimensions?escapeHtml(dimensions[2]):""}">
       <select name="system_id" required aria-label="Door system">${options.map(s=>`<option value="${s.id}" ${s.id===selectedId?"selected":""}>${escapeHtml(s.name)}${s.active?"":" (inactive; existing selection)"}</option>`).join("")}</select>
       <button type="button" class="small-btn remove-door" title="Remove door">×</button>
       <textarea class="door-notes" placeholder="Door-specific notes (optional)">${escapeHtml(readableNotes)}</textarea>
@@ -321,13 +321,13 @@ function orderForm(order=null){
     const f=new FormData(e.target),doors=[];
     try{
       for(const row of holder.querySelectorAll(".door-row")){
-        const width=Number(row.querySelector("[name=door_width]").value);
         const height=Number(row.querySelector("[name=door_height]").value);
-        if(!(width>0)||!(height>0))throw Error("Enter a valid width and height for every door.");
+        const width=Number(row.querySelector("[name=door_width]").value);
+        if(!(height>0)||!(width>0))throw Error("Enter a valid height and width for every door.");
         const systemId=Number(row.querySelector("[name=system_id]").value);
         if(!systemId)throw Error("Select a door system for every door.");
         const config={...(row._originalConfiguration||{}),notes:row.querySelector(".door-notes").value.trim()};
-        doors.push({label:`${width}x${height}`,system_id:systemId,configuration:config});
+        doors.push({label:`${height}x${width}`,system_id:systemId,configuration:config});
       }
       if(!doors.length)throw Error("Add at least one door to the order.");
     }catch(err){toast(err.message);return;}
