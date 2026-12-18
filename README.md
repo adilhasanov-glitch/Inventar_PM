@@ -85,3 +85,10 @@ The catalogue was inserted directly into Neon and verified. The `python -m app.s
 - No automatic material-consumption calculations or automatic deductions from production orders.
 - No authentication or user roles yet.
 - No dedicated activity-log interface; stock movements are recorded in the database.
+
+
+
+## Deployment Testing
+
+This section was added to trigger the initial Vercel Preview Deployment.
+
