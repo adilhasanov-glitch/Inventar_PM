@@ -293,16 +293,27 @@ function orderForm(order=null){
     if(selectedId && !options.some(s=>s.id===selectedId)){
       options.push({id:selectedId,name:door.system_name||`Previously selected system #${selectedId}`,active:false});
     }
+    const dimensions=String(door.label||"").match(/^\s*(\d+(?:\.\d+)?)\s*[x×X]\s*(\d+(?:\.\d+)?)\s*$/);
+    const config=door.configuration&&typeof door.configuration==="object"?door.configuration:{};
+    const readableNotes=config.notes!==undefined?String(config.notes):Object.entries(config).map(([key,value])=>`${key}: ${typeof value==="string"?value:JSON.stringify(value)}`).join("\n");
     return `<div class="door-row">
-      <input name="door_label" placeholder="Door label / dimensions" value="${escapeHtml(door.label||"")}">
-      <select name="system_id" required>${options.map(s=>`<option value="${s.id}" ${s.id===selectedId?"selected":""}>${escapeHtml(s.name)}${s.active?"":" (inactive; existing selection)"}</option>`).join("")}</select>
+      <input name="door_width" type="number" min="1" step="any" required aria-label="Door width in millimetres" placeholder="Width (mm)" value="${dimensions?escapeHtml(dimensions[1]):""}">
+      <span class="dimension-separator" aria-hidden="true">×</span>
+      <input name="door_height" type="number" min="1" step="any" required aria-label="Door height in millimetres" placeholder="Height (mm)" value="${dimensions?escapeHtml(dimensions[2]):""}">
+      <select name="system_id" required aria-label="Door system">${options.map(s=>`<option value="${s.id}" ${s.id===selectedId?"selected":""}>${escapeHtml(s.name)}${s.active?"":" (inactive; existing selection)"}</option>`).join("")}</select>
       <button type="button" class="small-btn remove-door" title="Remove door">×</button>
-      <textarea class="door-config" placeholder='Order-specific configuration, e.g. colour, lock, dimensions'>${escapeHtml(JSON.stringify(door.configuration||{},null,2))}</textarea>
+      <textarea class="door-notes" placeholder="Door-specific notes (optional)">${escapeHtml(readableNotes)}</textarea>
     </div>`;
   };
   const holder=$("#door-rows");
-  initialDoors.forEach(door=>holder.insertAdjacentHTML("beforeend",doorRowHtml(door)));
-  $("#add-door").addEventListener("click",()=>holder.insertAdjacentHTML("beforeend",doorRowHtml({system_id:activeSystems[0]?.id||"",configuration:{}})));
+  initialDoors.forEach(door=>{
+    holder.insertAdjacentHTML("beforeend",doorRowHtml(door));
+    holder.lastElementChild._originalConfiguration=door.configuration&&typeof door.configuration==="object"?{...door.configuration}:{};
+  });
+  $("#add-door").addEventListener("click",()=>{
+    holder.insertAdjacentHTML("beforeend",doorRowHtml({system_id:activeSystems[0]?.id||"",configuration:{}}));
+    holder.lastElementChild._originalConfiguration={};
+  });
   holder.addEventListener("click",e=>{if(e.target.classList.contains("remove-door"))e.target.closest(".door-row").remove();});
 
   $("#order-form").addEventListener("submit",async e=>{
@@ -310,12 +321,13 @@ function orderForm(order=null){
     const f=new FormData(e.target),doors=[];
     try{
       for(const row of holder.querySelectorAll(".door-row")){
-        const raw=row.querySelector(".door-config").value||"{}";
-        const config=JSON.parse(raw);
-        if(!config||typeof config!=="object"||Array.isArray(config))throw Error("Each door configuration must be a JSON object.");
+        const width=Number(row.querySelector("[name=door_width]").value);
+        const height=Number(row.querySelector("[name=door_height]").value);
+        if(!(width>0)||!(height>0))throw Error("Enter a valid width and height for every door.");
         const systemId=Number(row.querySelector("[name=system_id]").value);
         if(!systemId)throw Error("Select a door system for every door.");
-        doors.push({label:row.querySelector("[name=door_label]").value,system_id:systemId,configuration:config});
+        const config={...(row._originalConfiguration||{}),notes:row.querySelector(".door-notes").value.trim()};
+        doors.push({label:`${width}x${height}`,system_id:systemId,configuration:config});
       }
       if(!doors.length)throw Error("Add at least one door to the order.");
     }catch(err){toast(err.message);return;}
