@@ -268,7 +268,7 @@ window.editSystem=id=>systemForm(state.systems.find(s=>s.id===id));
 window.deleteSystem=async (id,button)=>{const s=state.systems.find(x=>x.id===id);if(!s||!confirm(`Delete “${s.name}” from active door systems? It will be archived so existing production orders remain intact.`))return;await runDelete(`system:${id}`,button,async()=>{try{await api(`/systems/${id}`,{method:"DELETE"});await refreshAll();renderSystems();toast("Door system archived.");}catch(e){toast(e.message);}});};
 window.restoreSystem=async id=>{const s=state.systems.find(x=>x.id===id);if(!s)return;try{await api(`/systems/${id}`,{method:"PUT",body:JSON.stringify({name:s.name,description:s.description,components:s.components,active:true})});await refreshAll();renderSystems();toast("Door system restored.");}catch(e){toast(e.message);}};
 
-$("#open-order-form").addEventListener("click",orderForm);
+$("#open-order-form").addEventListener("click",()=>orderForm());
 function orderForm(order=null){
   const isEditing=Boolean(order);
   const activeSystems=state.systems.filter(s=>s.active);
