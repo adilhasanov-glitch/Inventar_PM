@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -8,17 +9,23 @@ from sqlalchemy import select, inspect, text, func
 from .database import Base, engine, get_db
 from . import models, schemas
 
-Base.metadata.create_all(bind=engine)
-# Lightweight SQLite migrations for existing v0.1/v0.2 databases.
-with engine.begin() as conn:
-    product_cols = {c["name"] for c in inspect(engine).get_columns("products")}
-    if "length" not in product_cols:
-        conn.execute(text("ALTER TABLE products ADD COLUMN length FLOAT"))
-    if "color" not in product_cols:
-        conn.execute(text("ALTER TABLE products ADD COLUMN color VARCHAR(100) DEFAULT ''"))
-    stock_cols = {c["name"] for c in inspect(engine).get_columns("stock_items")}
-    if "hidden" not in stock_cols:
-        conn.execute(text("ALTER TABLE stock_items ADD COLUMN hidden INTEGER DEFAULT 0"))
+# Local development keeps automatic table creation. For Vercel, initialize the
+# hosted database once with `python -m app.seed`, then set AUTO_CREATE_TABLES=false
+# so serverless cold starts do not attempt schema DDL.
+if os.getenv("AUTO_CREATE_TABLES", "true").strip().lower() in {"1", "true", "yes", "on"}:
+    Base.metadata.create_all(bind=engine)
+    # Legacy compatibility migrations are intentionally SQLite-only. A fresh
+    # PostgreSQL database is created from the complete current SQLAlchemy models.
+    if engine.dialect.name == "sqlite":
+        with engine.begin() as conn:
+            product_cols = {c["name"] for c in inspect(engine).get_columns("products")}
+            if "length" not in product_cols:
+                conn.execute(text("ALTER TABLE products ADD COLUMN length FLOAT"))
+            if "color" not in product_cols:
+                conn.execute(text("ALTER TABLE products ADD COLUMN color VARCHAR(100) DEFAULT ''"))
+            stock_cols = {c["name"] for c in inspect(engine).get_columns("stock_items")}
+            if "hidden" not in stock_cols:
+                conn.execute(text("ALTER TABLE stock_items ADD COLUMN hidden INTEGER DEFAULT 0"))
 
 app = FastAPI(title="Inventar", version="0.4.6")
 STATIC_DIR = Path(__file__).parent / "static"
