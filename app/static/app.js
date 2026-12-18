@@ -2,7 +2,46 @@ const $ = (s) => document.querySelector(s);
 const state = { products: [], stock: [], systems: [], orders: [], editingProduct: null, editingSystem: null };
 const categoryLabels = { profile:"Aluminium profile", accessory:"Accessory", other:"Other" };
 
+// Prevent duplicate requests when a user clicks repeatedly before the server responds.
+const pendingRequests = new Map();
+let activeSubmittingForm = null;
+function releaseForm(form=activeSubmittingForm) {
+  if (!form) return;
+  form.querySelectorAll('button[type="submit"], button:not([type])').forEach(button => {
+    if (button.dataset.pendingSubmit === "true") {
+      button.disabled = false;
+      button.textContent = button.dataset.originalText || button.textContent;
+      delete button.dataset.pendingSubmit;
+      delete button.dataset.originalText;
+    }
+  });
+  delete form.dataset.submitting;
+  if (activeSubmittingForm === form) activeSubmittingForm = null;
+}
+document.addEventListener("submit", event => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  if (form.dataset.submitting === "true") {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  form.dataset.submitting = "true";
+  activeSubmittingForm = form;
+  const submitButton = form.querySelector('button[type="submit"], button:not([type])');
+  if (submitButton) {
+    submitButton.dataset.originalText = submitButton.textContent;
+    submitButton.dataset.pendingSubmit = "true";
+    submitButton.disabled = true;
+    submitButton.textContent = "Please wait…";
+  }
+}, true);
+
 async function api(path, options={}) {
+  const method = (options.method || "GET").toUpperCase();
+  const requestKey = `${method}:${path}:${options.body || ""}`;
+  if (pendingRequests.has(requestKey)) return pendingRequests.get(requestKey);
+  const request = (async () => {
   const response = await fetch(`/api${path}`, { headers: {"Content-Type":"application/json", ...(options.headers||{})}, ...options });
   const data = await response.json().catch(()=>({detail:"Unexpected server response"}));
   if (!response.ok) {
@@ -15,8 +54,12 @@ async function api(path, options={}) {
     throw new Error(detail);
   }
   return data;
+  })();
+  pendingRequests.set(requestKey, request);
+  try { return await request; }
+  finally { pendingRequests.delete(requestKey); }
 }
-function toast(message) { const el=$("#toast"); el.textContent=message; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),2800); }
+function toast(message) { if (activeSubmittingForm) releaseForm(activeSubmittingForm); const el=$("#toast"); el.textContent=message; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),2800); }
 function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function prettyNumber(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:3});}
 function displayVariant(variant){
@@ -57,7 +100,7 @@ function renderProducts(){
     <td class="code">${escapeHtml(p.code)}</td><td>${escapeHtml(categoryLabels[p.category]||p.category)}</td><td>${escapeHtml(p.unit)}</td>
     <td>${[p.length?`Length: ${prettyNumber(p.length)} m`:null,p.color?`Color: ${escapeHtml(p.color)}`:null].filter(Boolean).map(v=>`<span class="tag">${v}</span>`).join("")||"—"}</td>
     <td><span class="status-tag active">Active</span></td>
-    <td><div class="action-group"><button class="edit-btn" onclick="editProduct(${p.id})">Edit</button><button class="delete-btn" onclick="deleteProduct(${p.id})">Delete</button></div></td></tr>`).join(""):`<tr><td colspan="6" class="empty">No products found.</td></tr>`;
+    <td><div class="action-group"><button class="edit-btn" onclick="editProduct(${p.id})">Edit</button><button class="delete-btn" onclick="deleteProduct(${p.id}, this)">Delete</button></div></td></tr>`).join(""):`<tr><td colspan="6" class="empty">No products found.</td></tr>`;
 }
 $("#product-search").addEventListener("input",renderProducts);
 $("#open-product-form").addEventListener("click",()=>productForm());
@@ -79,7 +122,16 @@ function productForm(p=null){
 }
 function attributeRow(key="",value=""){return `<div class="attribute-row"><input name="attribute_key" aria-label="Attribute name" placeholder="Attribute name" value="${escapeHtml(key)}"><input name="attribute_value" aria-label="Attribute value" placeholder="Value" value="${escapeHtml(value)}"><button type="button" class="small-btn remove-attribute" title="Remove attribute">×</button></div>`;}
 window.editProduct=id=>productForm(state.products.find(p=>p.id===id));
-window.deleteProduct=async id=>{const p=state.products.find(x=>x.id===id);if(!p||!confirm(`Delete “${p.code}” from the active catalog? It will be archived so existing stock and historical records remain intact.`))return;try{await api(`/products/${id}`,{method:"DELETE"});await refreshAll();renderProducts();toast("Product archived.");}catch(e){toast(e.message);}};
+const pendingDeletes = new Set();
+async function runDelete(key, button, operation) {
+  if (pendingDeletes.has(key)) return;
+  pendingDeletes.add(key);
+  const originalText = button?.textContent;
+  if (button) { button.disabled = true; button.textContent = "Deleting…"; }
+  try { await operation(); }
+  finally { pendingDeletes.delete(key); if (button) { button.disabled = false; button.textContent = originalText; } }
+}
+window.deleteProduct=async (id,button)=>{const p=state.products.find(x=>x.id===id);if(!p||!confirm(`Delete “${p.code}” from the active catalog? It will be archived so existing stock and historical records remain intact.`))return;await runDelete(`product:${id}`,button,async()=>{try{await api(`/products/${id}`,{method:"DELETE"});await refreshAll();renderProducts();toast("Product archived.");}catch(e){toast(e.message);}});};
 window.restoreProduct=async id=>{const p=state.products.find(x=>x.id===id);if(!p)return;try{await api(`/products/${id}`,{method:"PUT",body:JSON.stringify({code:p.code,category:p.category,unit:p.unit,description:p.description,attributes:p.attributes,active:true})});await refreshAll();renderProducts();toast("Product restored.");}catch(e){toast(e.message);}};
 
 $("#open-stock-form").addEventListener("click",stockForm);
@@ -154,10 +206,10 @@ function subtractForm(stockId=null){
 function renderStock(){
   const lengthLabel=value=>value!==null&&value!==undefined&&value!==""?`${prettyNumber(value)} m`:"-";
   const colorLabel=value=>value&&String(value).trim()?escapeHtml(value):"-";
-  $("#stock-table").innerHTML=state.stock.length?state.stock.map(s=>`<tr><td class="code">${escapeHtml(s.code)}</td><td>${escapeHtml(categoryLabels[s.category]||s.category)}</td><td>${lengthLabel(s.length)}</td><td>${colorLabel(s.color)}</td><td><strong>${prettyNumber(s.quantity)}</strong></td><td>${escapeHtml(s.unit)}</td><td><div class="action-group"><button class="edit-btn" onclick="subtractStock(${s.id})">Subtract</button>${s.quantity===0?`<button class="delete-btn" onclick="deleteStock(${s.id})">Delete</button>`:""}</div></td></tr>`).join(""):`<tr><td colspan="7" class="empty">No stock registered yet.</td></tr>`;
+  $("#stock-table").innerHTML=state.stock.length?state.stock.map(s=>`<tr><td class="code">${escapeHtml(s.code)}</td><td>${escapeHtml(categoryLabels[s.category]||s.category)}</td><td>${lengthLabel(s.length)}</td><td>${colorLabel(s.color)}</td><td><strong>${prettyNumber(s.quantity)}</strong></td><td>${escapeHtml(s.unit)}</td><td><div class="action-group"><button class="edit-btn" onclick="subtractStock(${s.id})">Subtract</button>${s.quantity===0?`<button class="delete-btn" onclick="deleteStock(${s.id}, this)">Delete</button>`:""}</div></td></tr>`).join(""):`<tr><td colspan="7" class="empty">No stock registered yet.</td></tr>`;
 }
 window.subtractStock=id=>subtractForm(id);
-window.deleteStock=async id=>{const item=state.stock.find(x=>x.id===id);if(!item||item.quantity!==0)return;if(!confirm(`Remove ${item.code} from warehouse inventory? Historical movements will be preserved.`))return;try{await api(`/stock/${id}`,{method:"DELETE"});await refreshAll();renderStock();await loadDashboard();toast("Inventory entry removed.");}catch(e){toast(e.message);}};
+window.deleteStock=async (id,button)=>{const item=state.stock.find(x=>x.id===id);if(!item||item.quantity!==0)return;if(!confirm(`Remove ${item.code} from warehouse inventory? Historical movements will be preserved.`))return;await runDelete(`stock:${id}`,button,async()=>{try{await api(`/stock/${id}`,{method:"DELETE"});await refreshAll();renderStock();await loadDashboard();toast("Inventory entry removed.");}catch(e){toast(e.message);}});};
 
 $("#open-system-form").addEventListener("click",()=>systemForm());
 function systemForm(system=null){
@@ -196,9 +248,9 @@ function componentRow(c){
   const rowId=`component-search-${Math.random().toString(36).slice(2,9)}`;
   return `<div class="component-row"><input name="label" placeholder="Component role / note" value="${escapeHtml(c.label||"")}"><div class="component-product-picker">${searchableProductPicker(`${rowId}-input`,`${rowId}-code`,state.products)}<input type="hidden" name="product_category" value="${escapeHtml(category)}"></div><button type="button" class="small-btn remove-component">×</button><span class="sr-only" data-initial-code="${escapeHtml(code)}"></span></div>`;
 }
-function renderSystems(){$("#systems-list").innerHTML=state.systems.length?state.systems.map(s=>`<article class="system-card ${s.active?"":"is-archived"}"><div class="system-card-head"><div><h4>${escapeHtml(s.name)} ${s.active?"":"<span class='status-tag archived'>Archived</span>"}</h4><p>${escapeHtml(s.description||"No description")}</p></div><div class="action-group"><button class="edit-btn" onclick="editSystem(${s.id})">Edit</button>${s.active?`<button class="delete-btn" onclick="deleteSystem(${s.id})">Delete</button>`:`<button class="edit-btn" onclick="restoreSystem(${s.id})">Restore</button>`}</div></div><div class="component-chips">${s.components.map(c=>`<span class="tag">${escapeHtml(c.label||"Component")}${c.product_code?": "+escapeHtml(c.product_code):(c.product_id?": "+escapeHtml(state.products.find(p=>p.id===c.product_id)?.code||"Product"):"")}</span>`).join("")||'<span class="muted">No components defined</span>'}</div></article>`).join(""):`<div class="empty">No door systems defined yet.</div>`;}
+function renderSystems(){$("#systems-list").innerHTML=state.systems.length?state.systems.map(s=>`<article class="system-card ${s.active?"":"is-archived"}"><div class="system-card-head"><div><h4>${escapeHtml(s.name)} ${s.active?"":"<span class='status-tag archived'>Archived</span>"}</h4><p>${escapeHtml(s.description||"No description")}</p></div><div class="action-group"><button class="edit-btn" onclick="editSystem(${s.id})">Edit</button>${s.active?`<button class="delete-btn" onclick="deleteSystem(${s.id}, this)">Delete</button>`:`<button class="edit-btn" onclick="restoreSystem(${s.id})">Restore</button>`}</div></div><div class="component-chips">${s.components.map(c=>`<span class="tag">${escapeHtml(c.label||"Component")}${c.product_code?": "+escapeHtml(c.product_code):(c.product_id?": "+escapeHtml(state.products.find(p=>p.id===c.product_id)?.code||"Product"):"")}</span>`).join("")||'<span class="muted">No components defined</span>'}</div></article>`).join(""):`<div class="empty">No door systems defined yet.</div>`;}
 window.editSystem=id=>systemForm(state.systems.find(s=>s.id===id));
-window.deleteSystem=async id=>{const s=state.systems.find(x=>x.id===id);if(!s||!confirm(`Delete “${s.name}” from active door systems? It will be archived so existing production orders remain intact.`))return;try{await api(`/systems/${id}`,{method:"DELETE"});await refreshAll();renderSystems();toast("Door system archived.");}catch(e){toast(e.message);}};
+window.deleteSystem=async (id,button)=>{const s=state.systems.find(x=>x.id===id);if(!s||!confirm(`Delete “${s.name}” from active door systems? It will be archived so existing production orders remain intact.`))return;await runDelete(`system:${id}`,button,async()=>{try{await api(`/systems/${id}`,{method:"DELETE"});await refreshAll();renderSystems();toast("Door system archived.");}catch(e){toast(e.message);}});};
 window.restoreSystem=async id=>{const s=state.systems.find(x=>x.id===id);if(!s)return;try{await api(`/systems/${id}`,{method:"PUT",body:JSON.stringify({name:s.name,description:s.description,components:s.components,active:true})});await refreshAll();renderSystems();toast("Door system restored.");}catch(e){toast(e.message);}};
 
 $("#open-order-form").addEventListener("click",orderForm);
@@ -262,18 +314,18 @@ function orderForm(order=null){
 function renderOrders(){
   $("#orders-list").innerHTML=state.orders.length?state.orders.map(o=>`<article class="order-card">
     <div class="order-card-head"><div><h4>${escapeHtml(o.order_number)}</h4><p>${escapeHtml(o.customer||"No customer specified")} · ${o.doors.length} door(s)</p></div>
-      <div class="order-card-actions"><span class="tag">${new Date(o.created_at).toLocaleDateString()}</span><div class="action-group"><button class="edit-btn" onclick="editOrder(${o.id})">Edit</button><button class="delete-btn" onclick="deleteOrder(${o.id})">Delete</button></div></div>
+      <div class="order-card-actions"><span class="tag">${new Date(o.created_at).toLocaleDateString()}</span><div class="action-group"><button class="edit-btn" onclick="editOrder(${o.id})">Edit</button><button class="delete-btn" onclick="deleteOrder(${o.id}, this)">Delete</button></div></div>
     </div>
     <div class="order-door-list">${o.doors.map(d=>`<div class="tag">${escapeHtml(d.label||d.system_name)} · ${escapeHtml(d.system_name)}</div>`).join("")}</div>
     ${o.notes?`<p>${escapeHtml(o.notes)}</p>`:""}
   </article>`).join(""):`<div class="empty">No production orders registered yet.</div>`;
 }
 window.editOrder=id=>{const order=state.orders.find(o=>o.id===id);if(order)orderForm(order);};
-window.deleteOrder=async id=>{
+window.deleteOrder=async (id,button)=>{
   const order=state.orders.find(o=>o.id===id);
   if(!order||!confirm(`Delete production order “${order.order_number}”? This will permanently delete the order and its door entries.`))return;
-  try{await api(`/orders/${id}`,{method:"DELETE"});await refreshAll();renderOrders();toast("Production order deleted.");}
-  catch(err){toast(err.message);}
+  await runDelete(`order:${id}`,button,async()=>{try{await api(`/orders/${id}`,{method:"DELETE"});await refreshAll();renderOrders();toast("Production order deleted.");}
+  catch(err){toast(err.message);}});
 };
 async function init(){try{await refreshAll();await loadDashboard();}catch(e){toast("Could not connect to the local API. Check that the server is running.");}}
 init();

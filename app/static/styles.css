@@ -23,3 +23,6 @@
 /* Production-order actions */
 .order-card-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.order-door-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 @media(max-width:650px){.order-card-head{flex-direction:column}.order-card-actions{justify-content:space-between}}
+
+/* Pending-action feedback */
+button:disabled{opacity:.62;cursor:wait;filter:saturate(.7)}
