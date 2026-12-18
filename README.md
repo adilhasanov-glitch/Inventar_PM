@@ -1,90 +1,87 @@
-# Inventar — Anbar və İstehsalat İdarəetmə Sistemi
+# Inventar v0.4.6 — cloud-preparation build
 
-**Inventar** alüminium qapı və profil istehsalı ilə məşğul olan müəssisələr üçün hazırlanmış anbar və istehsalat idarəetmə sistemidir. Proqram məhsulların kataloqunu, anbar ehtiyatlarını, qapı sistemlərini və istehsal sifarişlərini vahid platformada idarə etməyə imkan verir.
+A locally hosted inventory and production-management prototype, prepared for PostgreSQL and Vercel deployment.
 
-Layihənin əsas məqsədi materialların uçotunu sadələşdirmək, anbar qalıqlarına nəzarəti təmin etmək və istehsalat sifarişlərinin idarə edilməsini asanlaşdırmaqdır.
+## Technology
 
-## Əsas funksionallıqlar
+- Python 3.12
+- FastAPI
+- SQLAlchemy 2.0
+- SQLite for zero-configuration local development
+- PostgreSQL for hosted deployment
+- HTML, CSS, and vanilla JavaScript
 
-### 1. Məhsul kataloqu
-- Məhsulların yaradılması və idarə edilməsi.
-- Məhsullara uzunluq və rəng kimi əlavə xüsusiyyətlərin təyin edilməsi.
-- Məhsulların kataloqdan silinməsi və arxivləşdirilməsi.
-- Məhsul axtarışı və avtomatik təkliflər.
+## Run locally
 
-### 2. Anbar idarəetməsi
-- Materialların anbara daxil edilməsinin qeydiyyatı.
-- Mövcud anbar qalıqlarına baxış.
-- Məhsulların anbar qalığından çıxılması.
-- Anbar əməliyyatlarının tarixçə üzrə izlənilməsi.
-- Rezin rulonlarının metrə çevrilməsi əsasında uçotu.
-- Anbar əməliyyatlarının tarix və vaxt məlumatları ilə qeydə alınması.
+1. Install Python 3.12.
+2. Create and activate a virtual environment.
+3. Install dependencies:
 
-### 3. Qapı sistemlərinin idarə edilməsi
-- Müxtəlif qapı sistemlərinin yaradılması.
-- Qapı sistemlərinə aid komponentlərin kataloqdan seçilməsi.
-- Komponentlərin və konfiqurasiyaların redaktə edilməsi.
-- Qapı sistemlərinin arxivləşdirilməsi və silinməsi.
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-### 4. İstehsal sifarişləri
-- İstehsal sifarişlərinin yaradılması.
-- Sifarişlərə bir neçə qapının əlavə edilməsi.
-- Sifariş məlumatlarının redaktə edilməsi.
-- Sifarişlərin silinməsi.
-- Sifariş nömrələrinin təkrarlanmasının yoxlanılması.
+4. Start the application:
 
-## İstifadə olunan texnologiyalar
+   ```bash
+   uvicorn app.main:app --reload
+   ```
 
-| Texnologiya | Təyinatı |
-|---|---|
-| Python | Əsas proqramlaşdırma dili |
-| FastAPI | Backend və API |
-| SQLite | Verilənlər bazası |
-| SQLAlchemy | Verilənlər bazası ilə əlaqə |
-| HTML | İstifadəçi interfeysinin strukturu |
-| CSS | İnterfeys dizaynı |
-| JavaScript | İnteraktiv funksionallıq |
+5. Open http://127.0.0.1:8000.
 
-## Quraşdırılma və işə salınma
+If `DATABASE_URL` is not set, Inventar uses `sqlite:///./inventar.db` and creates the current tables automatically.
 
-Layihə Windows və macOS əməliyyat sistemlərində işləmək üçün nəzərdə tutulmuşdur.
+## PostgreSQL setup and demo catalogue
 
-### Windows
-1. Layihə fayllarını kompüterə yükləyin və ya GitHub vasitəsilə klonlaşdırın.
-2. Layihənin əsas qovluğunda yerləşən Windows işə salma faylını (`launch.bat`) başladın.
-3. İlkin quraşdırma zamanı virtual mühit və tələb olunan asılılıqlar avtomatik hazırlanır.
-4. Proqram başladıqdan sonra terminalda göstərilən lokal ünvana brauzer vasitəsilə daxil olun.
+1. Create a PostgreSQL database (for example, on Neon).
+2. Copy its connection string. For the running Vercel application, use Neon's pooled connection string.
+3. Set `DATABASE_URL` in the environment. A Neon URL beginning with `postgresql://` or `postgres://` is automatically configured to use psycopg 3.
+4. Initialize the existing SQLAlchemy schema and insert the demo products:
 
-### macOS
-1. Layihə fayllarını kompüterə yükləyin və ya GitHub vasitəsilə klonlaşdırın.
-2. Layihənin əsas qovluğundakı macOS işə salma faylından istifadə edin.
-3. Virtual mühit və tələb olunan asılılıqlar avtomatik hazırlanır.
-4. Proqram başladıqdan sonra göstərilən lokal ünvana brauzer vasitəsilə daxil olun.
+   ```bash
+   python -m app.seed
+   ```
 
-## Layihənin versiyası
+The seed script creates the existing six SQLAlchemy model tables if they do not exist, then inserts the 51 predefined catalogue variants if missing. It is safe to run more than once. It does not create any warehouse stock, door systems, or production orders.
 
-**Cari versiya:** `v0.4.6`
+The schema is not redesigned: the existing `Product`, `StockItem`, `StockTransaction`, `DoorSystem`, `ProductionOrder`, and `OrderDoor` models remain unchanged.
 
-Son versiyada:
-- İstehsal sifarişlərinin redaktə və silinmə imkanları əlavə edilmişdir.
-- Sifarişlərə daxil edilmiş qapıların konfiqurasiyalarının redaktəsi təkmilləşdirilmişdir.
-- Sifariş nömrələrinin təkrarlanmasının qarşısı alınmışdır.
-- Sifarişin ilkin yaradılma tarixi redaktə zamanı qorunur.
-- macOS üçün ayrıca işə salma mexanizmi əlavə edilmişdir.
-- Windows üçün mövcud işə salma mexanizmi saxlanılmışdır.
+For Vercel, set `DATABASE_URL` to Neons **pooled** connection string (the hostname normally contains `-pooler`) and set `AUTO_CREATE_TABLES=false` after running the initialization command. The pooled connection is recommended for serverless application traffic; the direct connection is used for the one-time schema setup. This prevents serverless cold starts from attempting database schema creation. For local development, leave `AUTO_CREATE_TABLES` unset or set it to `true`.
 
-## Gələcək inkişaf planları
+## Vercel deployment
 
-Layihənin növbəti mərhələsində aşağıdakı imkanların əlavə edilməsi planlaşdırılır:
+Vercel's current Python runtime can detect FastAPI applications. This project exports the FastAPI instance as `app` from `app/main.py`, which is a supported entry point. No custom `vercel.json` is required for the standard layout.
 
-- Qapı konfiqurasiyalarına əsasən material sərfiyyatının avtomatik hesablanması.
-- İstehsal sifarişləri üzrə profil kəsimlərinin planlaşdırılması.
-- Materialların istehsal sifarişləri üzrə rezerv edilməsi.
-- Faktiki material sərfiyyatının qeydiyyatı.
-- İstehsal sifarişləri tamamlandıqda anbar qalıqlarının faktiki sərfiyyata uyğun yenilənməsi.
+1. Push this project to a Git repository.
+2. Import the repository into Vercel.
+3. Add these environment variables in Vercel:
+   - `DATABASE_URL`: Neon PostgreSQL pooled connection string.
+   - `AUTO_CREATE_TABLES`: `false` (after the database has been initialized with `python -m app.seed`).
+4. Deploy and test the application.
 
-## Müəlliflik və layihə haqqında
+Do not commit `.env` files or database credentials. The application does not yet include authentication; do not treat the public deployment as protected until the agreed shared-login feature is implemented.
 
-**Inventar** universitet çərçivəsində layihə idarəetməsi və proqram təminatının hazırlanması məqsədilə həyata keçirilən layihədir.
+## Current Neon database status
 
-Layihə Scrum yanaşması əsasında planlaşdırılır və GitHub Projects vasitəsilə idarə olunur.
+The Neon project `Inventar_PM` is already initialized in AWS Europe Central 1 (Frankfurt):
+
+- Branch: `production`
+- Database: `neondb`
+- Existing application tables created from the unchanged SQLAlchemy models: `products`, `stock_items`, `stock_transactions`, `door_systems`, `production_orders`, and `order_doors`.
+- Demo catalogue already inserted: 51 active products (32 profiles and 19 accessories).
+- Warehouse stock and transactions: 0 rows. Door systems and production orders: 0 rows.
+
+The catalogue was inserted directly into Neon and verified. The `python -m app.seed` command remains available and is idempotent, so it can safely be used to initialize another empty database or to check for missing demo variants. No database credentials are included in this archive.
+
+## Database notes
+
+- The database schema is defined by the existing SQLAlchemy models in `app/models.py`.
+- The old lightweight schema compatibility alterations are retained only for local SQLite databases.
+- A new PostgreSQL database receives the current schema directly from the unchanged models.
+- SQLite remains the local default; PostgreSQL is selected by setting `DATABASE_URL`.
+
+## Current scope boundaries
+
+- No automatic material-consumption calculations or automatic deductions from production orders.
+- No authentication or user roles yet.
+- No dedicated activity-log interface; stock movements are recorded in the database.
